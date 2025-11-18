@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-export interface FavoriteAnimal {
+export interface FavoritePet {
   id: string;
   name: string;
   type: string;
@@ -12,42 +12,53 @@ export interface FavoriteAnimal {
 }
 
 export const useFavorites = () => {
-  const [favorites, setFavorites] = useState<FavoriteAnimal[]>([]);
+  const [favorites, setFavorites] = useState<FavoritePet[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   // Load favorites from localStorage on mount
   useEffect(() => {
-    const savedFavorites = localStorage.getItem('pawrescue_favorites');
-    if (savedFavorites) {
-      setFavorites(JSON.parse(savedFavorites));
+    try {
+      const saved = localStorage.getItem('pawrescue_favorites');
+      if (saved) {
+        setFavorites(JSON.parse(saved));
+      }
+    } catch (error) {
+      console.error('Error loading favorites:', error);
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
-  // Save favorites to localStorage whenever favorites change
+  // Save to localStorage whenever favorites change
   useEffect(() => {
-    localStorage.setItem('pawrescue_favorites', JSON.stringify(favorites));
-  }, [favorites]);
+    if (!isLoading) {
+      localStorage.setItem('pawrescue_favorites', JSON.stringify(favorites));
+    }
+  }, [favorites, isLoading]);
 
-  const addToFavorites = (animal: FavoriteAnimal) => {
+  const addToFavorites = (pet: Omit<FavoritePet, 'addedDate'>) => {
     setFavorites(prev => {
-      if (prev.some(fav => fav.id === animal.id)) {
-        return prev; // Already in favorites
+      // Check if already in favorites
+      if (prev.some(fav => fav.id === pet.id)) {
+        return prev;
       }
-      return [...prev, { ...animal, addedDate: new Date().toISOString().split('T')[0] }];
+      return [...prev, { ...pet, addedDate: new Date().toISOString() }];
     });
   };
 
-  const removeFromFavorites = (animalId: string) => {
-    setFavorites(prev => prev.filter(fav => fav.id !== animalId));
+  const removeFromFavorites = (id: string) => {
+    setFavorites(prev => prev.filter(pet => pet.id !== id));
   };
 
-  const isFavorite = (animalId: string) => {
-    return favorites.some(fav => fav.id === animalId);
+  const isFavorite = (id: string) => {
+    return favorites.some(pet => pet.id === id);
   };
 
   return {
     favorites,
     addToFavorites,
     removeFromFavorites,
-    isFavorite
+    isFavorite,
+    isLoading
   };
 };

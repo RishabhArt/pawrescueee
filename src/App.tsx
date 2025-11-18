@@ -21,6 +21,12 @@ import AdoptionGuide from './pages/AdoptionGuide';
 import NotFound from './pages/NotFound';
 import { ThemeProvider } from 'next-themes';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { Elements } from '@stripe/react-stripe-js';
+import { loadStripe } from '@stripe/stripe-js';
+import AdoptionForm from "./pages/AdoptionForm";
+import ContactShelters from "./pages/ContactShelters";
+import DonationPage from "./pages/DonationPage";
+import ThankYou from "./pages/ThankYou";
 
 // Import fonts
 import '@fontsource/inter/400.css';
@@ -34,6 +40,9 @@ import '@fontsource/poppins/700.css';
 
 const queryClient = new QueryClient();
 
+// Initialize Stripe
+const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '');
+
 const App: React.FC = () => (
   <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
@@ -41,24 +50,30 @@ const App: React.FC = () => (
         <Toaster />
         <Sonner />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          <div className="min-h-screen bg-background font-inter">
-            <Navigation />
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
-              <Route path="/report" element={<ReportAnimal />} />
-              <Route path="/adopt" element={<AdoptionListings />} />
-              <Route path="/adoption-guides" element={<AdoptionGuide />} />
-              <Route path="/animal/:id" element={<AnimalProfile />} />
-              <Route path="/live-map" element={<LiveMap />} />
-              <Route path="/favorites" element={<FavoritesPage />} />
-              <Route path="/profile" element={<Profile />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/ngo-dashboard" element={<NGODashboard />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </div>
+          <Elements stripe={stripePromise}>
+            <div className="min-h-screen bg-background font-inter">
+              <Navigation />
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/report" element={<ReportAnimal />} />
+                <Route path="/adopt" element={<AdoptionListings />} />
+                <Route path="/adopt/:id" element={<AdoptionForm />} />
+                <Route path="/adoption-guides" element={<AdoptionGuide />} />
+                <Route path="/animal/:id" element={<AnimalProfile />} />
+                <Route path="/live-map" element={<LiveMap />} />
+                <Route path="/favorites" element={<FavoritesPage />} />
+                <Route path="/profile" element={<Profile />} />
+                <Route path="/settings" element={<Settings />} />
+                <Route path="/ngo-dashboard" element={<NGODashboard />} />
+                <Route path="/contact-shelters" element={<ContactShelters />} />
+                <Route path="/donate" element={<DonationPage />} />
+                <Route path="/thank-you" element={<ThankYou />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </div>
+          </Elements>
         </ThemeProvider>
       </TooltipProvider>
     </QueryClientProvider>

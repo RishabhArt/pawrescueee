@@ -9,14 +9,22 @@ import fs from 'fs';
 
 const app = express();
 const port = 3001;
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'your_stripe_secret_key', {
   apiVersion: '2025-10-29.clover',
   typescript: true,
 });
 
-// Middleware
-app.use(cors());
+// Enhanced CORS configuration
+app.use(cors({
+  origin: ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3000'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Content-Disposition'],
+  credentials: true,
+  exposedHeaders: ['Content-Disposition']
+}));
+
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.use(express.static('public'));
 
 // Configure multer for avatar uploads
@@ -135,7 +143,9 @@ const mockPets = [
     description: "Friendly and energetic, loves to play fetch",
     available: true,
     image: "https://images.unsplash.com/photo-1583511655826-05700d52f4a9?w=600&q=80",
-    ngoId: 1
+    ngoId: 1,
+    location: "Delhi",
+    addedDate: "2023-01-15"
   },
   {
     id: 2,
@@ -146,7 +156,9 @@ const mockPets = [
     description: "Gentle giant, great with kids and other pets",
     available: true,
     image: "https://images.unsplash.com/photo-1544568100-847a948585b9?w=600&q=80",
-    ngoId: 1
+    ngoId: 1,
+    location: "Delhi",
+    addedDate: "2023-02-20"
   },
   {
     id: 3,
@@ -157,45 +169,27 @@ const mockPets = [
     description: "Playful and affectionate, loves to cuddle",
     available: true,
     image: "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=600&q=80",
-    ngoId: 2
-  },
-  {
-    id: 4,
-    name: "Max",
-    type: "Dog",
-    breed: "Beagle",
-    age: "3 years",
-    description: "Friendly and active, loves long walks",
-    available: true,
-    image: "https://images.unsplash.com/photo-1518020382113-a7d8fbde3634?w=600&q=80",
-    ngoId: 2
-  },
-  {
-    id: 5,
-    name: "Bella",
-    type: "Cat",
-    breed: "Siamese Mix",
-    age: "1 year",
-    description: "Curious and playful, loves attention",
-    available: true,
-    image: "https://images.unsplash.com/photo-1533738363-b7f9aef128ce?w=600&q=80",
-    ngoId: 3
+    ngoId: 2,
+    location: "Delhi",
+    addedDate: "2023-03-10"
   }
 ];
 
 // Initialize mock reports array
 const mockReports: any[] = [];
-
 let ngoIdCounter = mockNGOs.length + 1;
 
-// Routes
+// Health check endpoint
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Backend server is running' });
 });
 
 // NGO Routes
 app.get('/api/ngos', (req, res) => {
-  res.json(mockNGOs);
+  res.json(mockNGOs.map(ngo => ({
+    ...ngo,
+    id: ngo.id.toString()
+  })));
 });
 
 app.post('/api/ngos', (req, res) => {
@@ -231,11 +225,25 @@ app.delete('/api/ngos', (req, res) => {
 
 // Pet Routes
 app.get('/api/pets', (req, res) => {
-  res.json(mockPets);
+  res.json(mockPets.map(pet => {
+    // Create a new object with the properties we want to return
+    const petResponse = {
+      ...pet,
+      id: pet.id.toString(),
+      ngoId: pet.ngoId.toString(),
+      location: pet.location || "Unknown",
+      // Use the image property and provide a fallback
+      imageUrl: pet.image || '/placeholder.svg'
+    };
+    return petResponse;
+  }));
 });
 
 app.get('/api/animal-shelters', (req, res) => {
-  res.json(mockNGOs);
+  res.json(mockNGOs.map(ngo => ({
+    ...ngo,
+    id: ngo.id.toString()
+  })));
 });
 
 // Report Animal Routes
@@ -267,7 +275,6 @@ app.post('/api/rescue-reports-new', reportUpload.array('photos', 5), async (req,
 
     mockReports.push(report);
     
-    // If organization is selected, send notification
     if (reportData.selectedOrgId && reportData.selectedOrgType) {
       const orgs = reportData.selectedOrgType === 'ngo' ? mockNGOs : mockNGOs;
       const org = orgs.find((o: any) => o.id.toString() === reportData.selectedOrgId);
@@ -330,6 +337,7 @@ app.put('/api/user/profile', upload.single('avatar'), (req, res) => {
 app.post('/api/create-checkout-session', async (req, res) => {
   try {
     const { amount, targetId, targetName } = req.body;
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
@@ -347,8 +355,8 @@ app.post('/api/create-checkout-session', async (req, res) => {
         },
       ],
       mode: 'payment',
-      success_url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/donation/success?session_id={CHECKOUT_SESSION_ID}&target_id=${targetId}`,
-      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/donation/cancelled`,
+      success_url: `${frontendUrl}/donation/success?session_id={CHECKOUT_SESSION_ID}&target_id=${targetId}`,
+      cancel_url: `${frontendUrl}/donation/cancelled`,
       metadata: {
         targetId,
         targetName,
@@ -365,7 +373,6 @@ app.post('/api/create-checkout-session', async (req, res) => {
 app.post('/api/verify-donation', async (req, res) => {
   try {
     const { sessionId, targetId } = req.body;
-
     const session = await stripe.checkout.sessions.retrieve(sessionId, {
       expand: ['payment_intent'],
     });
@@ -392,7 +399,10 @@ app.post('/api/verify-donation', async (req, res) => {
 // Error handler
 app.use((err: any, req: any, res: any, next: any) => {
   console.error('Server error:', err);
-  res.status(500).json({ error: 'Internal server error', message: err.message });
+  res.status(500).json({ 
+    error: 'Internal server error', 
+    message: err.message 
+  });
 });
 
 const server = createServer(app);
@@ -408,6 +418,7 @@ uploadDirs.forEach(dir => {
 server.listen(port, () => {
   console.log(`✅ Backend server running on http://localhost:${port}`);
   console.log(`📡 API endpoints available at http://localhost:${port}/api/*`);
+  console.log(`🌐 CORS enabled for: http://localhost:5173, http://127.0.0.1:5173, http://localhost:3000`);
 });
 
 export default app;

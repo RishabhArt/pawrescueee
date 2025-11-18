@@ -1,10 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { BookOpen, ChevronRight, FileText, Home, ClipboardCheck, Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 
 interface Guide {
@@ -31,35 +30,52 @@ const categoryLabels: Record<string, string> = {
 };
 
 const AdoptionGuide = () => {
-  const [guides, setGuides] = useState<Guide[]>([]);
-  const [selectedGuide, setSelectedGuide] = useState<Guide | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("procedure");
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchGuides();
-  }, []);
-
-  const fetchGuides = async () => {
-    setLoading(true);
-    try {
-      const response = await fetch("/api/adoption-guides?limit=100");
-      if (response.ok) {
-        const data = await response.json();
-        setGuides(data);
-        // Auto-select first guide in procedure category
-        const firstProcedure = data.find((g: Guide) => g.category === "procedure");
-        if (firstProcedure) setSelectedGuide(firstProcedure);
-      } else {
-        toast.error("Failed to load adoption guides");
-      }
-    } catch (error) {
-      console.error("Error fetching guides:", error);
-      toast.error("Error loading guides");
-    } finally {
-      setLoading(false);
+  const guides = [
+    {
+      id: 1,
+      title: "Before You Adopt",
+      content: "Research different pet breeds and their needs. Ensure your living situation is pet-friendly. Check if your family is ready for a pet. Calculate the financial commitment (food, vet bills, etc.)",
+      category: "procedure",
+      orderIndex: 1,
+      createdAt: new Date().toISOString()
+    },
+    {
+      id: 2,
+      title: "The Adoption Process",
+      content: "Visit local shelters or browse online listings. Meet the pet in person if possible. Complete the adoption application. Undergo a home check if required. Pay the adoption fee and complete paperwork.",
+      category: "procedure",
+      orderIndex: 2,
+      createdAt: new Date().toISOString()
+    },
+    {
+      id: 3,
+      title: "Bringing Your Pet Home",
+      content: "Pet-proof your home. Prepare essential supplies (food, bed, toys, etc.). Set up a vet appointment for a check-up. Introduce your pet to their new home gradually. Establish a routine for feeding, walks, and playtime.",
+      category: "post-adoption",
+      orderIndex: 1,
+      createdAt: new Date().toISOString()
+    },
+    {
+      id: 4,
+      title: "Post-Adoption Care",
+      content: "Schedule regular vet check-ups. Keep up with vaccinations and preventatives. Provide proper nutrition and exercise. Socialize your pet with other animals and people. Be patient during the adjustment period.",
+      category: "post-adoption",
+      orderIndex: 2,
+      createdAt: new Date().toISOString()
+    },
+    {
+      id: 5,
+      title: "Adoption Requirements in India",
+      content: "Valid government-issued ID proof. Proof of address. Consent from all adult family members. Home visit may be required by some shelters. Adoption fees vary by organization.",
+      category: "requirements",
+      orderIndex: 1,
+      createdAt: new Date().toISOString()
     }
-  };
+  ];
+
+  const [selectedGuide, setSelectedGuide] = useState<Guide | null>(guides[0]);
 
   const guidesByCategory = guides.reduce((acc, guide) => {
     if (!acc[guide.category]) acc[guide.category] = [];
@@ -74,6 +90,21 @@ const AdoptionGuide = () => {
 
   const categories = ["procedure", "requirements", "documentation", "post-adoption"];
 
+  const faqs = [
+    {
+      question: "What is the adoption fee for?",
+      answer: "The adoption fee typically covers vaccinations, spaying/neutering, deworming, and other medical expenses."
+    },
+    {
+      question: "Can I return the pet if it doesn't work out?",
+      answer: "Most shelters have a return policy. It's important to discuss this with the shelter before adopting."
+    },
+    {
+      question: "How long does the adoption process take?",
+      answer: "It can take anywhere from a few hours to a few days, depending on the shelter's process and requirements."
+    }
+  ];
+
   return (
     <div className="min-h-screen bg-background">
       {/* Hero Section */}
@@ -84,7 +115,7 @@ const AdoptionGuide = () => {
             <h1 className="text-4xl font-bold">Pet Adoption Guide</h1>
           </div>
           <p className="text-lg text-muted-foreground max-w-3xl">
-            Comprehensive information and resources to help you through every step of the pet adoption process.
+            Comprehensive information and resources to help you through every step of the pet adoption process in India.
             From initial application to lifelong care, we've got you covered.
           </p>
         </div>
@@ -157,11 +188,7 @@ const AdoptionGuide = () => {
                   </CardHeader>
                   <CardContent className="p-0">
                     <ScrollArea className="h-[600px]">
-                      {loading ? (
-                        <div className="flex items-center justify-center p-8">
-                          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
-                        </div>
-                      ) : guidesByCategory[selectedCategory]?.length > 0 ? (
+                      {guidesByCategory[selectedCategory]?.length > 0 ? (
                         <div className="space-y-1">
                           {guidesByCategory[selectedCategory].map((guide) => (
                             <button
@@ -206,33 +233,27 @@ const AdoptionGuide = () => {
                     <ScrollArea className="h-[600px] pr-4">
                       {selectedGuide ? (
                         <div className="prose prose-sm max-w-none">
-                          {selectedGuide.content.split("\n\n").map((paragraph, idx) => (
+                          {selectedGuide.content.split(". ").map((sentence, idx) => (
                             <p key={idx} className="mb-4 text-foreground leading-relaxed">
-                              {paragraph}
+                              {sentence.trim()}
+                              {!sentence.endsWith('.') && '.'}
                             </p>
                           ))}
                           
-                          {/* Related Guides */}
-                          <div className="mt-8 pt-6 border-t">
-                            <h3 className="text-lg font-semibold mb-4">Related Guides</h3>
-                            <div className="space-y-2">
-                              {guidesByCategory[selectedGuide.category]
-                                ?.filter((g) => g.id !== selectedGuide.id)
-                                .slice(0, 3)
-                                .map((guide) => (
-                                  <button
-                                    key={guide.id}
-                                    onClick={() => setSelectedGuide(guide)}
-                                    className="w-full text-left p-3 rounded-lg border hover:bg-muted transition-colors"
-                                  >
-                                    <h4 className="font-medium text-sm">{guide.title}</h4>
-                                    <p className="text-xs text-muted-foreground mt-1 line-clamp-1">
-                                      {guide.content.substring(0, 80)}...
-                                    </p>
-                                  </button>
+                          {/* FAQ Section for Requirements */}
+                          {selectedGuide.category === "requirements" && (
+                            <div className="mt-8 pt-6 border-t">
+                              <h3 className="text-lg font-semibold mb-4">Frequently Asked Questions</h3>
+                              <div className="space-y-4">
+                                {faqs.map((faq, index) => (
+                                  <Card key={index} className="p-4">
+                                    <h4 className="font-medium text-base mb-2">{faq.question}</h4>
+                                    <p className="text-muted-foreground text-sm">{faq.answer}</p>
+                                  </Card>
                                 ))}
+                              </div>
                             </div>
-                          </div>
+                          )}
                         </div>
                       ) : (
                         <div className="text-center py-12 text-muted-foreground">
@@ -258,11 +279,11 @@ const AdoptionGuide = () => {
               Now that you've learned about the adoption process, browse our available pets and find your perfect companion!
             </p>
             <div className="flex gap-4 justify-center">
-              <Button size="lg" onClick={() => window.location.href = "/rehoming"}>
-                View Available Pets
+              <Button size="lg" asChild>
+                <a href="/adopt">View Available Pets</a>
               </Button>
-              <Button size="lg" variant="outline" onClick={() => window.location.href = "/messages"}>
-                Contact Us
+              <Button size="lg" variant="outline" asChild>
+                <a href="/contact">Contact Us</a>
               </Button>
             </div>
           </CardContent>

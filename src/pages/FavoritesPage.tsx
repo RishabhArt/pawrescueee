@@ -2,1172 +2,678 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { 
   Heart, 
-  MapPin, 
-  Calendar, 
-  ArrowRight, 
-  Trash2, 
-  Sparkles,
-  GitCompare,
-  Share2,
-  Tag,
-  FileText,
-  CheckCircle2,
+  X, 
+  Search, 
+  Share2, 
   MessageSquare,
-  TrendingUp,
-  Star,
-  Zap,
   BookOpen,
-  Brain,
-  Target,
-  Calculator
+  CheckCircle,
+  AlertCircle,
+  ArrowRight,
+  Star,
+  Bookmark,
+  Calendar,
+  Home,
+  PawPrint,
+  Stethoscope,
+  Utensils,
+  MapPin,
+  Users,
+  Phone,
+  Mail,
+  HeartOff
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { useFavorites } from "@/hooks/useFavorites";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
-import { toast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { useToast } from "@/components/ui/use-toast";
+import { useFavorites } from "@/hooks/useFavorites";
+import type { FavoritePet } from "@/hooks/useFavorites";
 
-const FavoritesPage = () => {
-  const { favorites, removeFromFavorites } = useFavorites();
-  const [selectedForComparison, setSelectedForComparison] = useState<string[]>([]);
-  const [chatMessages, setChatMessages] = useState<Array<{role: string, content: string}>>([
-    { role: "assistant", content: "Hi! 👋 I'm your AI Adoption Advisor. I can help you choose the perfect pet from your favorites, answer questions about pet care, and guide you through the adoption process. What would you like to know?" }
+// Mock data for favorites
+const mockFavoritePets = [
+  {
+    id: "1",
+    name: "Bruno",
+    type: "dog",
+    breed: "Indian Pariah",
+    age: "1.5 years",
+    location: "Delhi",
+    image: "https://images.unsplash.com/photo-1601758228041-f3b2795255f1?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
+    addedDate: new Date().toISOString()
+  },
+  {
+    id: "2",
+    name: "Milo",
+    type: "cat",
+    breed: "Bombay Cat",
+    age: "8 months",
+    location: "Gurgaon",
+    image: "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
+    addedDate: new Date().toISOString()
+  },
+  {
+    id: "3",
+    name: "Rex",
+    type: "dog",
+    breed: "Rajapalayam",
+    age: "2 years",
+    location: "Noida",
+    image: "https://images.unsplash.com/photo-1583511655826-05700d52f4a9?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
+    addedDate: new Date().toISOString()
+  }
+];
+
+// Mock AI Chat Message Interface
+interface ChatMessage {
+  id: string;
+  sender: 'user' | 'ai';
+  content: string;
+  timestamp: Date;
+}
+
+// Mock AI Match Score
+const calculateAIMatchScore = (pet: FavoritePet): number => {
+  let score = 50; // Base score
+  
+  if (pet.type === 'dog') score += 10;
+  if (pet.breed?.toLowerCase().includes('pariah')) score += 15;
+  if (pet.age && parseInt(pet.age) < 2) score += 10;
+  
+  return Math.min(100, Math.max(0, score));
+};
+
+// Mock AI Chat Advisor
+const AIChatAdvisor = () => {
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: '1',
+      sender: 'ai',
+      content: "Hello! I'm your pet adoption advisor. Ask me anything about these pets or compare them to help make your decision easier.",
+      timestamp: new Date()
+    }
   ]);
-  const [chatInput, setChatInput] = useState("");
-  const [adoptionReadiness, setAdoptionReadiness] = useState({
-    hasExperience: false,
-    hasTime: false,
-    hasSpace: false,
-    hasFinances: false,
-    familyAgreed: false,
-    researched: false
-  });
-  const [costCalculator, setCostCalculator] = useState({
-    petType: "Dog",
-    petSize: "Medium",
-    petAge: "Adult"
-  });
+  const [input, setInput] = useState('');
 
-  const handleRemoveFavorite = (id: string) => {
-    removeFromFavorites(id);
-    toast({ description: "Removed from favorites" });
-  };
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!input.trim()) return;
 
-  const toggleComparison = (id: string) => {
-    setSelectedForComparison(prev => 
-      prev.includes(id) 
-        ? prev.filter(item => item !== id)
-        : prev.length < 3 
-          ? [...prev, id]
-          : prev
-    );
-  };
+    const userMessage: ChatMessage = {
+      id: Date.now().toString(),
+      sender: 'user',
+      content: input,
+      timestamp: new Date()
+    };
 
-  const calculateAIMatchScore = (animal: any) => {
-    let score = 50;
-    if (animal.type === "Dog") score += 10;
-    if (animal.age.includes("2") || animal.age.includes("1")) score += 15;
-    if (animal.location.includes("Mumbai") || animal.location.includes("Delhi")) score += 10;
-    score += Math.random() * 15;
-    return Math.min(Math.round(score), 98);
-  };
-
-  const getAIRecommendations = () => {
-    const types = favorites.map(f => f.type);
-    const mostCommon = types.length > 0 ? types.sort((a,b) =>
-      types.filter(v => v === a).length - types.filter(v => v === b).length
-    ).pop() : "Dog";
-    
-    return [
-      { name: "Max", type: mostCommon, breed: "Golden Retriever", age: "3 years", matchScore: 94, reason: "Perfect match based on your preferences!" },
-      { name: "Bella", type: mostCommon, breed: "Labrador Mix", age: "2 years", matchScore: 89, reason: "Similar characteristics to your favorites" },
-      { name: "Charlie", type: mostCommon === "Dog" ? "Cat" : "Dog", breed: "Domestic Shorthair", age: "1 year", matchScore: 82, reason: "Great alternative option" }
-    ];
-  };
-
-  const handleAIChatSend = () => {
-    if (!chatInput.trim()) return;
-    
-    const userMessage = chatInput;
-    setChatMessages(prev => [...prev, { role: "user", content: userMessage }]);
-    setChatInput("");
+    setMessages(prev => [...prev, userMessage]);
+    setInput('');
 
     setTimeout(() => {
-      let response = "";
-      const lowerInput = userMessage.toLowerCase();
+      const responses = [
+        "That's a great question! Based on my analysis, I'd recommend considering the pet's energy level and how it matches your lifestyle.",
+        "I can help you compare the size, temperament, and care requirements of these pets. What would you like to know more about?",
+        "Many adopters find it helpful to consider their living situation and daily routine when choosing between these pets.",
+        "Both pets have their unique qualities. The right choice depends on what you're looking for in a companion.",
+        "I can see you're interested in these pets. Would you like me to highlight the key differences between them?"
+      ];
       
-      if (lowerInput.includes("recommend") || lowerInput.includes("suggest")) {
-        response = "Based on your favorites, I recommend focusing on animals with medium energy levels and friendly temperaments. From your list, Luna seems like an excellent match! She's well-trained, good with families, and has a gentle nature. Would you like me to compare her with other options?";
-      } else if (lowerInput.includes("compare")) {
-        response = "I can help you compare your favorite pets! The key factors to consider are: energy level, space requirements, experience needed, time commitment, and compatibility with your lifestyle. Select 2-3 pets from your favorites using the comparison tool, and I'll provide a detailed analysis.";
-      } else if (lowerInput.includes("care") || lowerInput.includes("cost")) {
-        response = "Pet care costs typically include: food ($50-100/month), veterinary care ($200-500/year), grooming ($30-90/session), supplies ($20-50/month), and unexpected medical expenses. Dogs generally require more financial commitment than cats. Would you like specific care tips for any of your favorite pets?";
-      } else if (lowerInput.includes("ready") || lowerInput.includes("prepared")) {
-        response = "Great question! Use the Adoption Readiness Checklist in the tab above to assess if you're ready. Key factors include: having adequate time (2-3 hours daily), stable finances, appropriate living space, family agreement, and researched pet care. What's your biggest concern about adoption?";
-      } else {
-        response = "That's a great question! Generally, I recommend visiting the animals in person, spending time with them, and talking to the shelter staff about their personality and needs. Each pet is unique, and finding the right match is about compatibility, not just appearance. Is there a specific pet from your favorites you'd like to know more about?";
-      }
-      
-      setChatMessages(prev => [...prev, { role: "assistant", content: response }]);
+      const aiMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        sender: 'ai',
+        content: responses[Math.floor(Math.random() * responses.length)],
+        timestamp: new Date()
+      };
+
+      setMessages(prev => [...prev, aiMessage]);
     }, 1000);
   };
 
-  const calculateReadinessScore = () => {
-    const checklist = Object.values(adoptionReadiness);
-    const completed = checklist.filter(Boolean).length;
-    return Math.round((completed / checklist.length) * 100);
-  };
+  return (
+    <Card className="h-full flex flex-col">
+      <CardHeader className="border-b">
+        <CardTitle className="flex items-center gap-2">
+          <MessageSquare className="h-5 w-5 text-primary" />
+          AI Adoption Advisor
+        </CardTitle>
+      </CardHeader>
+      <ScrollArea className="flex-1 p-4">
+        <div className="space-y-4">
+          {messages.map((message) => (
+            <div
+              key={message.id}
+              className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+            >
+              <div
+                className={`max-w-[80%] rounded-lg px-4 py-2 ${
+                  message.sender === 'user'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted'
+                }`}
+              >
+                <p className="text-sm">{message.content}</p>
+                <p className="text-xs opacity-70 mt-1 text-right">
+                  {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </ScrollArea>
+      <div className="border-t p-4">
+        <form onSubmit={handleSend} className="flex gap-2">
+          <Input
+            placeholder="Ask about these pets..."
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            className="flex-1"
+          />
+          <Button type="submit">Send</Button>
+        </form>
+      </div>
+    </Card>
+  );
+};
 
-  const getComparisonData = () => {
-    return selectedForComparison.map(id => favorites.find(f => f.id === id)).filter(Boolean);
-  };
+// Pet Comparison Component
+const ComparePets = ({ pets, onClose }: { pets: FavoritePet[], onClose: () => void }) => {
+  if (pets.length === 0) return null;
 
-  const handleShareFavorites = async () => {
-    const shareText = `Check out my favorite pets for adoption:\n${favorites.map(f => `• ${f.name} - ${f.type}`).join('\n')}`;
-    const shareUrl = window.location.origin + '/adopt';
-    
-    // Try clipboard first as it's more reliable
-    try {
-      await navigator.clipboard.writeText(shareText + '\n\n' + shareUrl);
-      toast({ 
-        title: "Copied to clipboard!",
-        description: "Your favorites list has been copied. Share it anywhere!" 
-      });
-    } catch (clipboardError) {
-      // If clipboard fails, show a dialog with the text to copy manually
-      toast({ 
-        title: "Share your favorites",
-        description: shareText + '\n\n' + shareUrl,
-        variant: "default" 
-      });
+  const attributes = [
+    { name: 'Breed', key: 'breed' },
+    { name: 'Age', key: 'age' },
+    { name: 'Size', key: 'size' },
+    { name: 'Temperament', key: 'temperament' },
+    { name: 'Energy Level', key: 'energy' },
+    { name: 'Good with Kids', key: 'goodWithKids' },
+    { name: 'Good with Pets', key: 'goodWithPets' },
+    { name: 'Training Needs', key: 'training' },
+    { name: 'Grooming Needs', key: 'grooming' }
+  ];
+
+  const mockPetData: Record<string, Record<string, string>> = {
+    '1': {
+      temperament: 'Friendly, Playful, Energetic',
+      energy: 'High',
+      goodWithKids: 'Yes',
+      goodWithPets: 'Yes, with proper introduction',
+      training: 'Moderate - Eager to please but needs consistency',
+      grooming: 'Weekly brushing, seasonal shedding'
+    },
+    '2': {
+      temperament: 'Gentle, Affectionate, Calm',
+      energy: 'Low to Moderate',
+      goodWithKids: 'Yes, older children',
+      goodWithPets: 'Yes, especially with other cats',
+      training: 'Low - Litter box trained, may learn basic commands',
+      grooming: 'Weekly brushing, regular nail trimming'
+    },
+    '3': {
+      temperament: 'Loyal, Intelligent, Active',
+      energy: 'High',
+      goodWithKids: 'Yes, with supervision',
+      goodWithPets: 'Yes, with proper socialization',
+      training: 'High - Very trainable, enjoys learning',
+      grooming: 'Weekly brushing, regular baths'
     }
-  };
-
-  const calculatePetCosts = () => {
-    let initialCost = 0;
-    let monthlyCost = 0;
-
-    // Initial costs
-    switch (costCalculator.petType) {
-      case "Dog":
-        initialCost = costCalculator.petSize === "Small" ? 500 : costCalculator.petSize === "Medium" ? 800 : 1200;
-        break;
-      case "Cat":
-        initialCost = 400;
-        break;
-      case "Rabbit":
-        initialCost = 300;
-        break;
-      case "Bird":
-        initialCost = 350;
-        break;
-      default:
-        initialCost = 500;
-    }
-
-    // Monthly costs
-    switch (costCalculator.petType) {
-      case "Dog":
-        monthlyCost = costCalculator.petSize === "Small" ? 80 : costCalculator.petSize === "Medium" ? 120 : 180;
-        break;
-      case "Cat":
-        monthlyCost = 70;
-        break;
-      case "Rabbit":
-        monthlyCost = 50;
-        break;
-      case "Bird":
-        monthlyCost = 45;
-        break;
-      default:
-        monthlyCost = 80;
-    }
-
-    // Adjust for age
-    if (costCalculator.petAge === "Puppy/Kitten") {
-      initialCost += 200; // Additional vet visits, training
-      monthlyCost += 20;
-    } else if (costCalculator.petAge === "Senior") {
-      monthlyCost += 30; // Additional medical care
-    }
-
-    const annualCost = monthlyCost * 12;
-    const firstYearTotal = initialCost + annualCost;
-
-    return { initialCost, monthlyCost, annualCost, firstYearTotal };
   };
 
   return (
-    <div className="min-h-screen bg-background py-8 px-4 sm:px-6 lg:px-8">
-      <div className="container mx-auto max-w-7xl">
-        {/* Header */}
-        <div className="mb-8 text-center animate-fade-in-up">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <h1 className="text-3xl md:text-4xl font-bold text-foreground">My Favorites</h1>
-            <Badge variant="secondary" className="text-xs">
-              <Sparkles className="h-3 w-3 mr-1" />
-              AI Powered
-            </Badge>
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+      <Card className="w-full max-w-6xl max-h-[90vh] flex flex-col">
+        <CardHeader className="border-b flex flex-row items-center justify-between">
+          <CardTitle>Compare Pets</CardTitle>
+          <Button variant="ghost" size="icon" onClick={onClose}>
+            <X className="h-4 w-4" />
+          </Button>
+        </CardHeader>
+        <ScrollArea className="flex-1 p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {pets.map((pet) => (
+              <div key={pet.id} className="space-y-4">
+                <div className="relative aspect-square rounded-lg overflow-hidden bg-muted">
+                  <img
+                    src={pet.image}
+                    alt={pet.name}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = '/placeholder-pet.png';
+                    }}
+                  />
+                  <Badge className="absolute top-2 left-2 capitalize">{pet.type}</Badge>
+                </div>
+                <div>
+                  <h3 className="text-xl font-semibold">{pet.name}</h3>
+                  <p className="text-muted-foreground">{pet.breed}</p>
+                  <div className="mt-2">
+                    <div className="flex items-center gap-2 text-sm">
+                      <MapPin className="h-4 w-4" />
+                      <span>{pet.location}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm">
+                      <Calendar className="h-4 w-4" />
+                      <span>Added {new Date(pet.addedDate).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  {attributes.map((attr) => {
+                    let value = mockPetData[pet.id]?.[attr.key] || 
+                              (pet as any)[attr.key] || 
+                              'N/A';
+                    
+                    if (attr.key === 'size' && !value) {
+                      value = pet.breed?.toLowerCase().includes('pariah') ? 'Medium' :
+                             pet.breed?.toLowerCase().includes('bombay') ? 'Small' :
+                             'Medium to Large';
+                    }
+
+                    return (
+                      <div key={attr.key} className="space-y-1">
+                        <p className="text-sm font-medium">{attr.name}</p>
+                        <div className="flex items-center gap-2">
+                          {attr.key === 'goodWithKids' || attr.key === 'goodWithPets' ? (
+                            value.toLowerCase() === 'yes' ? (
+                              <CheckCircle className="h-4 w-4 text-green-500" />
+                            ) : (
+                              <AlertCircle className="h-4 w-4 text-yellow-500" />
+                            )
+                          ) : null}
+                          <p className="text-sm text-muted-foreground">
+                            {value}
+                          </p>
+                        </div>
+                        <Separator />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <Button asChild className="w-full">
+                  <Link to={`/animal/${pet.id}`}>View Full Profile</Link>
+                </Button>
+              </div>
+            ))}
           </div>
-          <p className="text-lg text-muted-foreground">
-            Smart tools to help you find your perfect companion
-          </p>
+        </ScrollArea>
+      </Card>
+    </div>
+  );
+};
+
+// Resource Card Component
+const ResourceCard = ({ 
+  title, 
+  description, 
+  icon: Icon, 
+  actionText, 
+  actionLink 
+}: { 
+  title: string; 
+  description: string; 
+  icon: React.ComponentType<{ className?: string }>; 
+  actionText: string; 
+  actionLink: string;
+}) => (
+  <Card className="h-full flex flex-col">
+    <CardHeader className="pb-2">
+      <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+        <Icon className="h-5 w-5 text-primary" />
+      </div>
+      <CardTitle className="text-lg">{title}</CardTitle>
+    </CardHeader>
+    <CardContent className="flex-1">
+      <p className="text-muted-foreground text-sm">{description}</p>
+    </CardContent>
+    <CardFooter>
+      <Button variant="link" className="p-0" asChild>
+        <a href={actionLink} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1">
+          {actionText} <ArrowRight className="h-4 w-4 ml-1" />
+        </a>
+      </Button>
+    </CardFooter>
+  </Card>
+);
+
+const FavoritesPage = () => {
+  const { favorites, removeFromFavorites } = useFavorites();
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedForComparison, setSelectedForComparison] = useState<Set<string>>(new Set());
+  const [showComparison, setShowComparison] = useState(false);
+  const [activeTab, setActiveTab] = useState("favorites");
+  const { toast } = useToast();
+
+  // Use mock data if favorites is empty
+  const displayFavorites = favorites.length > 0 ? favorites : mockFavoritePets;
+
+  // Filter favorites based on search term
+  const filteredFavorites = displayFavorites.filter((pet) =>
+    pet.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (pet.breed?.toLowerCase().includes(searchTerm.toLowerCase()) || '') ||
+    pet.location.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  // Toggle pet selection for comparison
+  const togglePetSelection = (petId: string) => {
+    setSelectedForComparison(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(petId)) {
+        newSet.delete(petId);
+      } else {
+        if (newSet.size < 3) {
+          newSet.add(petId);
+        } else {
+          toast({
+            title: "Maximum selection reached",
+            description: "You can compare up to 3 pets at a time.",
+            variant: "destructive",
+          });
+        }
+      }
+      return newSet;
+    });
+  };
+
+  // Get selected pets for comparison
+  const selectedPets = displayFavorites.filter(pet => selectedForComparison.has(pet.id));
+
+  // Handle remove from favorites
+  const handleRemoveFavorite = (petId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    removeFromFavorites(petId);
+    setSelectedForComparison(prev => {
+      const newSet = new Set(prev);
+      newSet.delete(petId);
+      return newSet;
+    });
+    toast({
+      title: "Removed from favorites",
+      description: "This pet has been removed from your favorites.",
+    });
+  };
+
+  // Resources data
+  const resources = [
+    {
+      id: 1,
+      title: "Adoption Guide",
+      description: "Everything you need to know about adopting a pet, from preparation to bringing them home.",
+      icon: BookOpen,
+      actionText: "View Guide",
+      actionLink: "/adoption-guides"
+    },
+    {
+      id: 2,
+      title: "Pet Care 101",
+      description: "Essential tips for feeding, grooming, and keeping your new pet happy and healthy.",
+      icon: PawPrint,
+      actionText: "Learn More",
+      actionLink: "/resources/pet-care"
+    },
+    {
+      id: 3,
+      title: "Training Resources",
+      description: "Basic training techniques and resources for your new dog or cat.",
+      icon: Star,
+      actionText: "Explore Training",
+      actionLink: "/resources/training"
+    },
+    {
+      id: 4,
+      title: "Pet-Proofing Your Home",
+      description: "Make your home safe and comfortable for your new furry family member.",
+      icon: Home,
+      actionText: "Safety Tips",
+      actionLink: "/resources/pet-proofing"
+    },
+    {
+      id: 5,
+      title: "Veterinary Care Guide",
+      description: "What to expect during vet visits and how to keep up with your pet's health.",
+      icon: Stethoscope,
+      actionText: "Health Resources",
+      actionLink: "/resources/veterinary-care"
+    },
+    {
+      id: 6,
+      title: "Pet Nutrition",
+      description: "Learn about proper nutrition for your pet's age, size, and breed.",
+      icon: Utensils,
+      actionText: "Nutrition Guide",
+      actionLink: "/resources/nutrition"
+    }
+  ];
+
+  // Filter resources based on search term when on resources tab
+  const filteredResources = activeTab === "resources" ? 
+    resources.filter(resource => 
+      resource.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      resource.description.toLowerCase().includes(searchTerm.toLowerCase())
+    ) : [];
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="mb-8 text-center">
+        <h1 className="text-3xl font-bold mb-2">Your Favorites</h1>
+        <p className="text-muted-foreground">
+          {activeTab === "favorites" 
+            ? "Manage your saved pets and compare your favorites"
+            : "Helpful resources for new pet parents"}
+        </p>
+      </div>
+
+      <Tabs 
+        defaultValue="favorites" 
+        className="w-full"
+        onValueChange={(value) => setActiveTab(value)}
+      >
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+          <TabsList className="grid w-full md:w-auto grid-cols-2">
+            <TabsTrigger value="favorites">My Favorites ({displayFavorites.length})</TabsTrigger>
+            <TabsTrigger value="resources">Resources</TabsTrigger>
+          </TabsList>
+          
+          <div className="w-full md:w-auto">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder={`Search ${activeTab === 'favorites' ? 'favorites' : 'resources'}...`}
+                className="pl-10 w-full md:w-64"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </div>
         </div>
 
-        {favorites.length > 0 ? (
-          <Tabs defaultValue="favorites" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-2 lg:grid-cols-5">
-              <TabsTrigger value="favorites">
-                <Heart className="h-4 w-4 mr-2" />
-                My Favorites
-              </TabsTrigger>
-              <TabsTrigger value="ai-recommendations">
-                <Brain className="h-4 w-4 mr-2" />
-                AI Suggestions
-              </TabsTrigger>
-              <TabsTrigger value="comparison">
-                <GitCompare className="h-4 w-4 mr-2" />
-                Compare
-              </TabsTrigger>
-              <TabsTrigger value="readiness">
-                <Target className="h-4 w-4 mr-2" />
-                Readiness
-              </TabsTrigger>
-              <TabsTrigger value="ai-advisor">
-                <MessageSquare className="h-4 w-4 mr-2" />
-                AI Advisor
-              </TabsTrigger>
-            </TabsList>
-
-            {/* Favorites Grid with AI Match Scores */}
-            <TabsContent value="favorites" className="space-y-6">
-              <div className="flex justify-between items-center">
-                <p className="text-muted-foreground">{favorites.length} animals saved</p>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={handleShareFavorites}>
-                    <Share2 className="h-4 w-4 mr-2" />
-                    Share List
-                  </Button>
-                  <Dialog>
-                    <DialogTrigger asChild>
-                      <Button variant="outline">
-                        <Tag className="h-4 w-4 mr-2" />
-                        Add Notes
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>Add Notes to Favorites</DialogTitle>
-                      </DialogHeader>
-                      <div className="space-y-4">
-                        <p className="text-sm text-muted-foreground">
-                          Keep track of your thoughts and preferences for each pet
-                        </p>
-                        <Textarea placeholder="Add your notes here..." />
-                        <Button className="w-full">Save Notes</Button>
-                      </div>
-                    </DialogContent>
-                  </Dialog>
-                </div>
+        <TabsContent value="favorites" className="space-y-6">
+          {filteredFavorites.length > 0 ? (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant={selectedForComparison.size > 0 ? "default" : "outline"}
+                  onClick={() => {
+                        if (selectedForComparison.size > 0) {
+                          setShowComparison(true);
+                        } else {
+                          toast({
+                            title: "No pets selected",
+                            description: "Please select at least one pet to compare.",
+                          });
+                        }
+                      }}
+                  disabled={selectedForComparison.size === 0}
+                >
+                  <Share2 className="h-4 w-4 mr-2" />
+                  Compare ({selectedForComparison.size})
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                        if (selectedForComparison.size > 0) {
+                          setSelectedForComparison(new Set());
+                          toast({
+                            title: "Selection cleared",
+                            description: "Your selection has been cleared.",
+                          });
+                        }
+                      }}
+                  disabled={selectedForComparison.size === 0}
+                >
+                  <X className="h-4 w-4 mr-2" />
+                  Clear
+                </Button>
               </div>
 
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {favorites.map((animal) => {
-                  const matchScore = calculateAIMatchScore(animal);
-                  const isSelected = selectedForComparison.includes(animal.id);
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredFavorites.map((pet) => {
+                  const matchScore = calculateAIMatchScore(pet);
                   
                   return (
-                    <Card key={animal.id} className={`hover:shadow-md transition-shadow ${isSelected ? 'ring-2 ring-primary' : ''}`}>
-                      {/* AI Match Score Badge */}
-                      <div className="absolute top-2 left-2 z-10">
-                        <Badge variant="secondary" className="text-xs">
-                          <Sparkles className="h-3 w-3 mr-1" />
-                          {matchScore}% Match
-                        </Badge>
-                      </div>
-
-                      <div className="relative overflow-hidden rounded-t-xl">
-                        <img 
-                          src={animal.image} 
-                          alt={animal.name} 
+                    <Card 
+                      key={pet.id} 
+                      className={`overflow-hidden transition-all ${
+                        selectedForComparison.has(pet.id) ? "ring-2 ring-primary" : ""
+                      }`}
+                      onClick={() => togglePetSelection(pet.id)}
+                    >
+                      <div className="relative">
+                        <img
+                          src={pet.image}
+                          alt={pet.name}
                           className="w-full h-48 object-cover"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = '/placeholder-pet.png';
+                          }}
                         />
-                        <div className="absolute top-2 right-2 flex gap-2">
-                          <Button
-                            size="sm"
-                            variant={isSelected ? "default" : "secondary"}
-                            onClick={() => toggleComparison(animal.id)}
-                          >
-                            <Checkbox checked={isSelected} />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => handleRemoveFavorite(animal.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        <Badge 
+                          className="absolute top-2 left-2 capitalize"
+                          variant={selectedForComparison.has(pet.id) ? "default" : "secondary"}
+                        >
+                          {pet.type}
+                        </Badge>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="absolute top-2 right-2 h-8 w-8 rounded-full bg-white/90 hover:bg-white"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveFavorite(pet.id, e);
+                          }}
+                        >
+                          <Heart className="h-4 w-4 fill-red-500 text-red-500" />
+                        </Button>
                       </div>
-
-                      <CardHeader>
-                        <div className="flex items-center justify-between">
-                          <CardTitle>{animal.name}</CardTitle>
-                          <Badge variant="outline">{animal.type}</Badge>
+                      <CardContent className="p-4">
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <h3 className="font-semibold text-lg">{pet.name}</h3>
+                            <p className="text-sm text-muted-foreground">{pet.breed}</p>
+                          </div>
+                          <Checkbox
+                            checked={selectedForComparison.has(pet.id)}
+                            onCheckedChange={() => togglePetSelection(pet.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="h-5 w-5 rounded-full"
+                          />
                         </div>
-                        <p className="text-muted-foreground">{animal.breed} • {animal.age}</p>
-                      </CardHeader>
-
-                      <CardContent className="space-y-4">
-                        {/* AI Compatibility Bar */}
-                        <div className="space-y-2">
-                          <div className="flex justify-between text-xs">
-                            <span className="text-muted-foreground">AI Compatibility</span>
-                            <span className="font-semibold">{matchScore}%</span>
+                        <div className="mt-4 space-y-2">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">Match Score</span>
+                            <span className="font-medium">
+                              {matchScore}%
+                            </span>
                           </div>
                           <Progress value={matchScore} className="h-2" />
                         </div>
-
-                        <div className="flex items-center text-muted-foreground">
-                          <MapPin className="h-4 w-4 mr-2" />
-                          {animal.location}
+                        <div className="mt-4 flex items-center justify-between text-sm">
+                          <div className="flex items-center text-muted-foreground">
+                            <MapPin className="h-4 w-4 mr-1" />
+                            <span>{pet.location}</span>
+                          </div>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="text-primary"
+                            asChild
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <Link to={`/animal/${pet.id}`}>View Details</Link>
+                          </Button>
                         </div>
-                        <div className="flex items-center text-muted-foreground text-sm">
-                          <Calendar className="h-4 w-4 mr-2" />
-                          Added {animal.addedDate}
-                        </div>
-                        <Button asChild className="w-full">
-                          <Link to={`/animal/${animal.id}`}>
-                            View Details <ArrowRight className="h-4 w-4 ml-2" />
-                          </Link>
-                        </Button>
                       </CardContent>
                     </Card>
                   );
                 })}
               </div>
-
-              {selectedForComparison.length > 0 && (
-                <Card className="border-primary/50">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-semibold">{selectedForComparison.length} selected for comparison</p>
-                        <p className="text-sm text-muted-foreground">Switch to Compare tab to see detailed analysis</p>
-                      </div>
-                      <Button onClick={() => setSelectedForComparison([])}>
-                        Clear Selection
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
+            </>
+          ) : (
+            <div className="text-center py-12 space-y-4">
+              <HeartOff className="h-12 w-12 mx-auto text-muted-foreground" />
+              <h3 className="text-lg font-medium">No favorites yet</h3>
+              <p className="text-muted-foreground">
+                {searchTerm 
+                  ? "No pets match your search. Try a different term."
+                  : "Save pets you're interested in by clicking the heart icon."}
+              </p>
+              {!searchTerm && (
+                <Button asChild>
+                  <Link to="/adopt">Browse Pets</Link>
+                </Button>
               )}
-            </TabsContent>
+            </div>
+          )}
+        </TabsContent>
 
-            {/* AI Recommendations */}
-            <TabsContent value="ai-recommendations" className="space-y-6">
-              <Card className="bg-muted/30">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Brain className="h-5 w-5" />
-                    AI-Powered Smart Recommendations
-                  </CardTitle>
-                  <p className="text-sm text-muted-foreground">
-                    Based on your favorites, our AI suggests these perfect matches
-                  </p>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {getAIRecommendations().map((rec, idx) => (
-                    <Card key={idx} className="bg-card">
-                      <CardContent className="p-4">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-2">
-                              <h4 className="font-semibold text-lg">{rec.name}</h4>
-                              <Badge variant="outline">{rec.type}</Badge>
-                              <Badge variant="secondary" className="text-xs">
-                                <Star className="h-3 w-3 mr-1 fill-current" />
-                                {rec.matchScore}%
-                              </Badge>
-                            </div>
-                            <p className="text-sm text-muted-foreground mb-2">
-                              {rec.breed} • {rec.age}
-                            </p>
-                            <div className="flex items-start gap-2 text-sm">
-                              <Zap className="h-4 w-4 mt-0.5" />
-                              <p className="text-muted-foreground">{rec.reason}</p>
-                            </div>
-                          </div>
-                          <Button asChild variant="default">
-                            <Link to="/adopt">View</Link>
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </CardContent>
-              </Card>
+        <TabsContent value="resources" className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredResources.length > 0 ? (
+              filteredResources.map((resource) => (
+                <ResourceCard
+                  key={resource.id}
+                  title={resource.title}
+                  description={resource.description}
+                  icon={resource.icon}
+                  actionText={resource.actionText}
+                  actionLink={resource.actionLink}
+                />
+              ))
+            ) : (
+              <div className="col-span-full text-center py-12 space-y-4">
+                <BookOpen className="h-12 w-12 mx-auto text-muted-foreground" />
+                <h3 className="text-lg font-medium">No resources found</h3>
+                <p className="text-muted-foreground">
+                  {searchTerm 
+                    ? "No resources match your search. Try a different term."
+                    : "No resources available at the moment."}
+                </p>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="h-5 w-5" />
-                    Your Preference Insights
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid md:grid-cols-3 gap-4">
-                    <div className="p-4 bg-muted/50 rounded-lg">
-                      <p className="text-sm text-muted-foreground mb-1">Most Preferred</p>
-                      <p className="text-xl font-bold">Dogs</p>
-                    </div>
-                    <div className="p-4 bg-muted/50 rounded-lg">
-                      <p className="text-sm text-muted-foreground mb-1">Age Range</p>
-                      <p className="text-xl font-bold">1-3 years</p>
-                    </div>
-                    <div className="p-4 bg-muted/50 rounded-lg">
-                      <p className="text-sm text-muted-foreground mb-1">Preferred Location</p>
-                      <p className="text-xl font-bold">Mumbai</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
+      {/* AI Chat Advisor - Only show when pets are selected */}
+      {selectedForComparison.size > 0 && (
+        <div className="fixed bottom-6 right-6 w-full max-w-md">
+          <AIChatAdvisor />
+        </div>
+      )}
 
-            {/* Comparison Tool */}
-            <TabsContent value="comparison" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <GitCompare className="h-5 w-5" />
-                    Compare Your Favorites
-                  </CardTitle>
-                  <p className="text-sm text-muted-foreground">
-                    Select up to 3 pets from your favorites to compare side-by-side
-                  </p>
-                </CardHeader>
-                <CardContent>
-                  {getComparisonData().length === 0 ? (
-                    <div className="text-center py-12">
-                      <GitCompare className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                      <p className="text-muted-foreground">
-                        No pets selected for comparison. Go to "My Favorites" and select pets to compare.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full">
-                        <thead>
-                          <tr className="border-b">
-                            <th className="text-left p-3">Attribute</th>
-                            {getComparisonData().map(animal => (
-                              <th key={animal?.id} className="text-left p-3">{animal?.name}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr className="border-b">
-                            <td className="p-3 font-medium">Type</td>
-                            {getComparisonData().map(animal => (
-                              <td key={animal?.id} className="p-3">{animal?.type}</td>
-                            ))}
-                          </tr>
-                          <tr className="border-b">
-                            <td className="p-3 font-medium">Breed</td>
-                            {getComparisonData().map(animal => (
-                              <td key={animal?.id} className="p-3">{animal?.breed}</td>
-                            ))}
-                          </tr>
-                          <tr className="border-b">
-                            <td className="p-3 font-medium">Age</td>
-                            {getComparisonData().map(animal => (
-                              <td key={animal?.id} className="p-3">{animal?.age}</td>
-                            ))}
-                          </tr>
-                          <tr className="border-b">
-                            <td className="p-3 font-medium">Location</td>
-                            {getComparisonData().map(animal => (
-                              <td key={animal?.id} className="p-3">{animal?.location}</td>
-                            ))}
-                          </tr>
-                          <tr className="border-b">
-                            <td className="p-3 font-medium">AI Match Score</td>
-                            {getComparisonData().map(animal => (
-                              <td key={animal?.id} className="p-3">
-                                <Badge variant="secondary" className="text-xs">
-                                  {calculateAIMatchScore(animal)}%
-                                </Badge>
-                              </td>
-                            ))}
-                          </tr>
-                          <tr>
-                            <td className="p-3 font-medium">Actions</td>
-                            {getComparisonData().map(animal => (
-                              <td key={animal?.id} className="p-3">
-                                <Button asChild size="sm">
-                                  <Link to={`/animal/${animal?.id}`}>View Details</Link>
-                                </Button>
-                              </td>
-                            ))}
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            {/* Adoption Readiness Checker */}
-            <TabsContent value="readiness" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Target className="h-5 w-5" />
-                    Adoption Readiness Checklist
-                  </CardTitle>
-                  <p className="text-sm text-muted-foreground">
-                    Assess if you're ready to adopt your perfect companion
-                  </p>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="space-y-4">
-                    <div className="flex items-center space-x-3">
-                      <Checkbox 
-                        checked={adoptionReadiness.hasExperience}
-                        onCheckedChange={(checked) => 
-                          setAdoptionReadiness(prev => ({ ...prev, hasExperience: checked as boolean }))
-                        }
-                      />
-                      <Label className="cursor-pointer">
-                        I have experience with pets or have researched pet care thoroughly
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <Checkbox 
-                        checked={adoptionReadiness.hasTime}
-                        onCheckedChange={(checked) => 
-                          setAdoptionReadiness(prev => ({ ...prev, hasTime: checked as boolean }))
-                        }
-                      />
-                      <Label className="cursor-pointer">
-                        I can commit 2-3 hours daily for pet care, exercise, and bonding
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <Checkbox 
-                        checked={adoptionReadiness.hasSpace}
-                        onCheckedChange={(checked) => 
-                          setAdoptionReadiness(prev => ({ ...prev, hasSpace: checked as boolean }))
-                        }
-                      />
-                      <Label className="cursor-pointer">
-                        I have adequate space for a pet (appropriate for the size/breed)
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <Checkbox 
-                        checked={adoptionReadiness.hasFinances}
-                        onCheckedChange={(checked) => 
-                          setAdoptionReadiness(prev => ({ ...prev, hasFinances: checked as boolean }))
-                        }
-                      />
-                      <Label className="cursor-pointer">
-                        I can afford ongoing costs (food, vet care, supplies, emergencies)
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <Checkbox 
-                        checked={adoptionReadiness.familyAgreed}
-                        onCheckedChange={(checked) => 
-                          setAdoptionReadiness(prev => ({ ...prev, familyAgreed: checked as boolean }))
-                        }
-                      />
-                      <Label className="cursor-pointer">
-                        All family members/roommates agree and are ready for a pet
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <Checkbox 
-                        checked={adoptionReadiness.researched}
-                        onCheckedChange={(checked) => 
-                          setAdoptionReadiness(prev => ({ ...prev, researched: checked as boolean }))
-                        }
-                      />
-                      <Label className="cursor-pointer">
-                        I've researched breed-specific needs and long-term commitment (10-15+ years)
-                      </Label>
-                    </div>
-                  </div>
-
-                  <Separator />
-
-                  <div className="space-y-4">
-                    <div className="flex justify-between items-center">
-                      <h4 className="font-semibold">Your Readiness Score</h4>
-                      <Badge variant={calculateReadinessScore() >= 80 ? "default" : calculateReadinessScore() >= 50 ? "secondary" : "destructive"}>
-                        {calculateReadinessScore()}%
-                      </Badge>
-                    </div>
-                    <Progress value={calculateReadinessScore()} className="h-3" />
-                    <p className="text-sm text-muted-foreground">
-                      {calculateReadinessScore() >= 80 
-                        ? "🎉 Excellent! You're well-prepared to adopt. Consider scheduling visits with your favorite pets!" 
-                        : calculateReadinessScore() >= 50
-                        ? "📚 You're on the right track! Review the unchecked items and prepare accordingly."
-                        : "⚠️ Take time to prepare before adoption. Talk to the AI Advisor for guidance!"}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <BookOpen className="h-5 w-5" />
-                    Helpful Resources
-                  </CardTitle>
-                  <p className="text-sm text-muted-foreground">
-                    Essential guides and tools for pet adoption
-                  </p>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {/* First-Time Pet Owner Guide */}
-                  <Dialog>
-                    <DialogTrigger asChild>
-                      <Button variant="outline" className="w-full justify-start">
-                        <FileText className="h-4 w-4 mr-2" />
-                        First-Time Pet Owner Guide
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-                      <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                          <BookOpen className="h-5 w-5" />
-                          First-Time Pet Owner Guide
-                        </DialogTitle>
-                      </DialogHeader>
-                      <div className="space-y-6">
-                        <div className="space-y-4">
-                          <div>
-                            <h3 className="font-semibold text-lg mb-2 flex items-center gap-2">
-                              <CheckCircle2 className="h-5 w-5 text-green-600" />
-                              Before You Adopt
-                            </h3>
-                            <ul className="space-y-2 text-sm text-muted-foreground ml-7">
-                              <li>• Research different breeds and their temperaments</li>
-                              <li>• Assess your living space and lifestyle compatibility</li>
-                              <li>• Budget for initial and ongoing costs (food, vet, supplies)</li>
-                              <li>• Pet-proof your home (remove toxic plants, secure cables)</li>
-                              <li>• Find a reputable veterinarian in your area</li>
-                              <li>• Arrange pet insurance or emergency fund</li>
-                            </ul>
-                          </div>
-                          <Separator />
-                          <div>
-                            <h3 className="font-semibold text-lg mb-2 flex items-center gap-2">
-                              <CheckCircle2 className="h-5 w-5 text-blue-600" />
-                              Essential Supplies Checklist
-                            </h3>
-                            <div className="grid md:grid-cols-2 gap-4 ml-7">
-                              <div>
-                                <p className="font-medium text-sm mb-1">For Dogs:</p>
-                                <ul className="space-y-1 text-sm text-muted-foreground">
-                                  <li>• Collar, leash, ID tag</li>
-                                  <li>• Food and water bowls</li>
-                                  <li>• Dog food (recommended by vet)</li>
-                                  <li>• Crate or dog bed</li>
-                                  <li>• Toys and chew items</li>
-                                  <li>• Grooming supplies</li>
-                                  <li>• Waste bags and holder</li>
-                                </ul>
-                              </div>
-                              <div>
-                                <p className="font-medium text-sm mb-1">For Cats:</p>
-                                <ul className="space-y-1 text-sm text-muted-foreground">
-                                  <li>• Collar with ID tag</li>
-                                  <li>• Litter box and litter</li>
-                                  <li>• Food and water bowls</li>
-                                  <li>• Cat food (age-appropriate)</li>
-                                  <li>• Scratching post</li>
-                                  <li>• Cat carrier</li>
-                                  <li>• Toys and climbing tree</li>
-                                </ul>
-                              </div>
-                            </div>
-                          </div>
-                          <Separator />
-                          <div>
-                            <h3 className="font-semibold text-lg mb-2 flex items-center gap-2">
-                              <CheckCircle2 className="h-5 w-5 text-orange-600" />
-                              First Week at Home
-                            </h3>
-                            <ul className="space-y-2 text-sm text-muted-foreground ml-7">
-                              <li>• Give your pet time to adjust - be patient</li>
-                              <li>• Establish a routine for feeding, walks, and playtime</li>
-                              <li>• Schedule a vet checkup within the first week</li>
-                              <li>• Start basic training with positive reinforcement</li>
-                              <li>• Introduce family members gradually</li>
-                              <li>• Keep initial outings short and positive</li>
-                              <li>• Monitor eating, drinking, and bathroom habits</li>
-                            </ul>
-                          </div>
-                          <Separator />
-                          <div>
-                            <h3 className="font-semibold text-lg mb-2 flex items-center gap-2">
-                              <CheckCircle2 className="h-5 w-5 text-purple-600" />
-                              Long-Term Care Tips
-                            </h3>
-                            <ul className="space-y-2 text-sm text-muted-foreground ml-7">
-                              <li>• Annual vet checkups and vaccinations</li>
-                              <li>• Regular exercise (daily walks for dogs)</li>
-                              <li>• Mental stimulation through play and training</li>
-                              <li>• Proper nutrition based on age and health</li>
-                              <li>• Regular grooming and dental care</li>
-                              <li>• Socialization with people and other animals</li>
-                              <li>• Monitor for signs of illness or behavior changes</li>
-                              <li>• Consider spaying/neutering if not already done</li>
-                            </ul>
-                          </div>
-                        </div>
-                      </div>
-                    </DialogContent>
-                  </Dialog>
-
-                  {/* Pet Care Cost Calculator */}
-                  <Dialog>
-                    <DialogTrigger asChild>
-                      <Button variant="outline" className="w-full justify-start">
-                        <Calculator className="h-4 w-4 mr-2" />
-                        Pet Care Cost Calculator
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="max-w-xl">
-                      <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                          <Calculator className="h-5 w-5" />
-                          Pet Care Cost Calculator
-                        </DialogTitle>
-                      </DialogHeader>
-                      <div className="space-y-6">
-                        <div className="space-y-4">
-                          <div className="space-y-2">
-                            <Label>Pet Type</Label>
-                            <select 
-                              className="w-full p-2 border rounded-md"
-                              value={costCalculator.petType}
-                              onChange={(e) => setCostCalculator(prev => ({ ...prev, petType: e.target.value }))}
-                            >
-                              <option value="Dog">Dog</option>
-                              <option value="Cat">Cat</option>
-                              <option value="Rabbit">Rabbit</option>
-                              <option value="Bird">Bird</option>
-                            </select>
-                          </div>
-
-                          {costCalculator.petType === "Dog" && (
-                            <div className="space-y-2">
-                              <Label>Pet Size</Label>
-                              <select 
-                                className="w-full p-2 border rounded-md"
-                                value={costCalculator.petSize}
-                                onChange={(e) => setCostCalculator(prev => ({ ...prev, petSize: e.target.value }))}
-                              >
-                                <option value="Small">Small (up to 20 lbs)</option>
-                                <option value="Medium">Medium (20-50 lbs)</option>
-                                <option value="Large">Large (50+ lbs)</option>
-                              </select>
-                            </div>
-                          )}
-
-                          <div className="space-y-2">
-                            <Label>Pet Age</Label>
-                            <select 
-                              className="w-full p-2 border rounded-md"
-                              value={costCalculator.petAge}
-                              onChange={(e) => setCostCalculator(prev => ({ ...prev, petAge: e.target.value }))}
-                            >
-                              <option value="Puppy/Kitten">Puppy/Kitten (under 1 year)</option>
-                              <option value="Adult">Adult (1-7 years)</option>
-                              <option value="Senior">Senior (7+ years)</option>
-                            </select>
-                          </div>
-                        </div>
-
-                        <Separator />
-
-                        <div className="space-y-4">
-                          <h3 className="font-semibold text-lg">Estimated Costs</h3>
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="p-4 bg-muted rounded-lg">
-                              <p className="text-sm text-muted-foreground mb-1">Initial Costs</p>
-                              <p className="text-2xl font-bold">₹{calculatePetCosts().initialCost.toLocaleString()}</p>
-                              <p className="text-xs text-muted-foreground mt-1">
-                                Adoption, supplies, initial vet
-                              </p>
-                            </div>
-                            <div className="p-4 bg-muted rounded-lg">
-                              <p className="text-sm text-muted-foreground mb-1">Monthly Costs</p>
-                              <p className="text-2xl font-bold">₹{calculatePetCosts().monthlyCost.toLocaleString()}</p>
-                              <p className="text-xs text-muted-foreground mt-1">
-                                Food, supplies, routine care
-                              </p>
-                            </div>
-                            <div className="p-4 bg-muted rounded-lg">
-                              <p className="text-sm text-muted-foreground mb-1">Annual Costs</p>
-                              <p className="text-2xl font-bold">₹{calculatePetCosts().annualCost.toLocaleString()}</p>
-                              <p className="text-xs text-muted-foreground mt-1">
-                                Monthly × 12
-                              </p>
-                            </div>
-                            <div className="p-4 bg-primary text-primary-foreground rounded-lg">
-                              <p className="text-sm opacity-90 mb-1">First Year Total</p>
-                              <p className="text-2xl font-bold">₹{calculatePetCosts().firstYearTotal.toLocaleString()}</p>
-                              <p className="text-xs opacity-80 mt-1">
-                                Initial + Annual
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="bg-muted/50 p-4 rounded-lg">
-                            <h4 className="font-medium text-sm mb-2">What's Included:</h4>
-                            <ul className="text-xs text-muted-foreground space-y-1">
-                              <li>• Food and treats</li>
-                              <li>• Routine veterinary care (checkups, vaccinations)</li>
-                              <li>• Supplies (bowls, toys, bedding, grooming)</li>
-                              <li>• Preventive care (flea/tick, heartworm)</li>
-                              <li>• Basic training or behavior support</li>
-                            </ul>
-                            <p className="text-xs text-muted-foreground mt-3 italic">
-                              Note: Emergency medical expenses, specialized training, and boarding are not included in these estimates.
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </DialogContent>
-                  </Dialog>
-
-                  {/* More Resources - New Addition */}
-                  <Dialog>
-                    <DialogTrigger asChild>
-                      <Button variant="default" className="w-full justify-start">
-                        <Sparkles className="h-4 w-4 mr-2" />
-                        Explore More Resources
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
-                      <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                          <Sparkles className="h-5 w-5" />
-                          Additional Pet Care Resources
-                        </DialogTitle>
-                      </DialogHeader>
-                      <div className="space-y-4">
-                        <div className="grid md:grid-cols-2 gap-4">
-                          {/* Pet Training Guide */}
-                          <Card>
-                            <CardContent className="p-4 space-y-2">
-                              <div className="flex items-start gap-3">
-                                <Target className="h-5 w-5 text-blue-600 mt-0.5" />
-                                <div className="flex-1">
-                                  <h4 className="font-semibold mb-1">Pet Training Basics</h4>
-                                  <p className="text-xs text-muted-foreground mb-2">
-                                    Essential training commands and techniques for dogs and cats
-                                  </p>
-                                  <ul className="text-xs space-y-1 text-muted-foreground">
-                                    <li>• Basic commands (sit, stay, come)</li>
-                                    <li>• Positive reinforcement methods</li>
-                                    <li>• Housebreaking tips</li>
-                                    <li>• Crate training guide</li>
-                                    <li>• Addressing common behaviors</li>
-                                  </ul>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-
-                          {/* Health & Wellness */}
-                          <Card>
-                            <CardContent className="p-4 space-y-2">
-                              <div className="flex items-start gap-3">
-                                <Heart className="h-5 w-5 text-red-600 mt-0.5" />
-                                <div className="flex-1">
-                                  <h4 className="font-semibold mb-1">Health & Wellness</h4>
-                                  <p className="text-xs text-muted-foreground mb-2">
-                                    Keep your pet healthy and happy with preventive care
-                                  </p>
-                                  <ul className="text-xs space-y-1 text-muted-foreground">
-                                    <li>• Vaccination schedules</li>
-                                    <li>• Parasite prevention</li>
-                                    <li>• Dental care importance</li>
-                                    <li>• Signs of common illnesses</li>
-                                    <li>• When to visit the vet</li>
-                                  </ul>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-
-                          {/* Pet Nutrition */}
-                          <Card>
-                            <CardContent className="p-4 space-y-2">
-                              <div className="flex items-start gap-3">
-                                <Zap className="h-5 w-5 text-orange-600 mt-0.5" />
-                                <div className="flex-1">
-                                  <h4 className="font-semibold mb-1">Nutrition Guide</h4>
-                                  <p className="text-xs text-muted-foreground mb-2">
-                                    Proper nutrition for optimal health and energy
-                                  </p>
-                                  <ul className="text-xs space-y-1 text-muted-foreground">
-                                    <li>• Age-appropriate diets</li>
-                                    <li>• Portion control guidelines</li>
-                                    <li>• Toxic foods to avoid</li>
-                                    <li>• Treats and supplements</li>
-                                    <li>• Special dietary needs</li>
-                                  </ul>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-
-                          {/* Behavior Tips */}
-                          <Card>
-                            <CardContent className="p-4 space-y-2">
-                              <div className="flex items-start gap-3">
-                                <Brain className="h-5 w-5 text-purple-600 mt-0.5" />
-                                <div className="flex-1">
-                                  <h4 className="font-semibold mb-1">Behavior Insights</h4>
-                                  <p className="text-xs text-muted-foreground mb-2">
-                                    Understanding and managing pet behavior
-                                  </p>
-                                  <ul className="text-xs space-y-1 text-muted-foreground">
-                                    <li>• Body language signals</li>
-                                    <li>• Anxiety and stress management</li>
-                                    <li>• Socialization techniques</li>
-                                    <li>• Separation anxiety solutions</li>
-                                    <li>• Aggression prevention</li>
-                                  </ul>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-
-                          {/* Emergency Preparedness */}
-                          <Card>
-                            <CardContent className="p-4 space-y-2">
-                              <div className="flex items-start gap-3">
-                                <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5" />
-                                <div className="flex-1">
-                                  <h4 className="font-semibold mb-1">Emergency Prep</h4>
-                                  <p className="text-xs text-muted-foreground mb-2">
-                                    Be prepared for emergencies and natural disasters
-                                  </p>
-                                  <ul className="text-xs space-y-1 text-muted-foreground">
-                                    <li>• Emergency kit essentials</li>
-                                    <li>• First aid basics</li>
-                                    <li>• Evacuation planning</li>
-                                    <li>• Important documents to keep</li>
-                                    <li>• Emergency contact list</li>
-                                  </ul>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-
-                          {/* Breed-Specific Care */}
-                          <Card>
-                            <CardContent className="p-4 space-y-2">
-                              <div className="flex items-start gap-3">
-                                <Star className="h-5 w-5 text-yellow-600 mt-0.5" />
-                                <div className="flex-1">
-                                  <h4 className="font-semibold mb-1">Breed-Specific Care</h4>
-                                  <p className="text-xs text-muted-foreground mb-2">
-                                    Tailored guidance for different breeds and types
-                                  </p>
-                                  <ul className="text-xs space-y-1 text-muted-foreground">
-                                    <li>• Breed temperament traits</li>
-                                    <li>• Exercise requirements</li>
-                                    <li>• Grooming needs by breed</li>
-                                    <li>• Common health concerns</li>
-                                    <li>• Size and space considerations</li>
-                                  </ul>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-
-                          {/* Adoption Process Guide */}
-                          <Card>
-                            <CardContent className="p-4 space-y-2">
-                              <div className="flex items-start gap-3">
-                                <FileText className="h-5 w-5 text-indigo-600 mt-0.5" />
-                                <div className="flex-1">
-                                  <h4 className="font-semibold mb-1">Adoption Process</h4>
-                                  <p className="text-xs text-muted-foreground mb-2">
-                                    Step-by-step guide to adopting your new pet
-                                  </p>
-                                  <ul className="text-xs space-y-1 text-muted-foreground">
-                                    <li>• Application requirements</li>
-                                    <li>• Home visit preparation</li>
-                                    <li>• Interview questions to expect</li>
-                                    <li>• Adoption fees explained</li>
-                                    <li>• Post-adoption support</li>
-                                  </ul>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-
-                          {/* Pet-Proofing Guide */}
-                          <Card>
-                            <CardContent className="p-4 space-y-2">
-                              <div className="flex items-start gap-3">
-                                <Target className="h-5 w-5 text-teal-600 mt-0.5" />
-                                <div className="flex-1">
-                                  <h4 className="font-semibold mb-1">Pet-Proofing Home</h4>
-                                  <p className="text-xs text-muted-foreground mb-2">
-                                    Make your home safe and welcoming for pets
-                                  </p>
-                                  <ul className="text-xs space-y-1 text-muted-foreground">
-                                    <li>• Room-by-room safety checks</li>
-                                    <li>• Toxic plants and substances</li>
-                                    <li>• Secure dangerous items</li>
-                                    <li>• Create safe spaces</li>
-                                    <li>• Outdoor safety measures</li>
-                                  </ul>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-                        </div>
-
-                        <Separator />
-
-                        <div className="bg-muted/50 p-4 rounded-lg space-y-3">
-                          <h4 className="font-semibold flex items-center gap-2">
-                            <BookOpen className="h-4 w-4" />
-                            Need More Help?
-                          </h4>
-                          <p className="text-sm text-muted-foreground">
-                            Our AI Adoption Advisor can provide personalized guidance on any topic. Visit the "AI Advisor" tab to chat with our intelligent assistant about your specific questions and concerns!
-                          </p>
-                          <Button asChild variant="outline" className="w-full">
-                            <Link to="/adopt">Browse More Pets for Adoption</Link>
-                          </Button>
-                        </div>
-                      </div>
-                    </DialogContent>
-                  </Dialog>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            {/* AI Advisor Chatbot */}
-            <TabsContent value="ai-advisor" className="space-y-6">
-              <Card>
-                <CardHeader className="bg-muted/30">
-                  <CardTitle className="flex items-center gap-2">
-                    <MessageSquare className="h-5 w-5" />
-                    AI Adoption Advisor
-                  </CardTitle>
-                  <p className="text-sm text-muted-foreground">
-                    Get personalized advice and answers to your adoption questions
-                  </p>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <ScrollArea className="h-96 p-4">
-                    <div className="space-y-4">
-                      {chatMessages.map((msg, idx) => (
-                        <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                          <div className={`max-w-[80%] rounded-lg p-3 ${
-                            msg.role === 'user' 
-                              ? 'bg-primary text-primary-foreground' 
-                              : 'bg-muted'
-                          }`}>
-                            {msg.role === 'assistant' && (
-                              <div className="flex items-center gap-2 mb-2">
-                                <Brain className="h-4 w-4" />
-                                <span className="text-xs font-semibold">AI Advisor</span>
-                              </div>
-                            )}
-                            <p className="text-sm">{msg.content}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </ScrollArea>
-                  <Separator />
-                  <div className="p-4">
-                    <div className="flex gap-2">
-                      <Input
-                        placeholder="Ask anything about adoption, pet care, or your favorites..."
-                        value={chatInput}
-                        onChange={(e) => setChatInput(e.target.value)}
-                        onKeyPress={(e) => e.key === 'Enter' && handleAIChatSend()}
-                      />
-                      <Button onClick={handleAIChatSend}>
-                        <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        onClick={() => {
-                          setChatInput("Which pet from my favorites would you recommend?");
-                          setTimeout(handleAIChatSend, 100);
-                        }}
-                      >
-                        Recommend a pet
-                      </Button>
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        onClick={() => {
-                          setChatInput("What are the costs of pet ownership?");
-                          setTimeout(handleAIChatSend, 100);
-                        }}
-                      >
-                        Pet costs
-                      </Button>
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        onClick={() => {
-                          setChatInput("How do I know if I'm ready to adopt?");
-                          setTimeout(handleAIChatSend, 100);
-                        }}
-                      >
-                        Am I ready?
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-          </Tabs>
-        ) : (
-          <Card className="text-center p-12">
-            <Heart className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-xl font-semibold mb-2">No favorites yet</h3>
-            <p className="text-muted-foreground mb-4">
-              Start browsing animals and add them to your favorites!
-            </p>
-            <Button asChild>
-              <Link to="/adopt">Browse Animals</Link>
-            </Button>
-          </Card>
-        )}
-      </div>
+      {/* Comparison Modal */}
+      {showComparison && (
+        <ComparePets 
+          pets={selectedPets} 
+          onClose={() => setShowComparison(false)} 
+        />
+      )}
     </div>
   );
 };
