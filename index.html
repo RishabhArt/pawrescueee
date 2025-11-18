@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <meta name="description" content="PawRescue - Connect, Rescue, and Adopt Animals in Need" />
+    <title>PawRescue - Animal Rescue & Adoption Platform</title>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <!-- Visible fallback shown when JS fails to load or throws during initialization -->
+    <div id="app-fallback" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#ffffff;color:#111;z-index:9999;padding:24px;">
+      <div style="max-width:720px;text-align:center;">
+        <h2 style="margin-bottom:8px;font-size:20px">App failed to initialize</h2>
+        <p style="margin-bottom:12px;color:#444">The application JavaScript failed to load or encountered an error. Open your browser DevTools Console (F12) to see the error details.</p>
+        <p style="font-size:13px;color:#666;margin-bottom:8px">If you are developing locally run:</p>
+        <pre style="background:#f5f5f5;padding:8px;border-radius:6px">npm run dev:frontend</pre>
+        <p style="font-size:12px;color:#666">If the console shows module/build errors, paste them here and I'll help fix them.</p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
